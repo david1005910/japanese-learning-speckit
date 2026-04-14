@@ -45,7 +45,7 @@ ACHIEVEMENTS = [
     {"id": "time_10h", "name": "10시간 학습", "description": "총 10시간 학습했습니다!", "category": "time", "requirement": 600, "icon": "📅"},
 
     # 특별 업적
-    {"id": "hsk1_complete", "name": "HSK 1급 완성", "description": "HSK 1급 모든 단어를 마스터!", "category": "special", "requirement": 150, "icon": "🎓"},
+    {"id": "jlpt_n5_complete", "name": "JLPT N5 완성", "description": "JLPT N5 모든 단어를 마스터!", "category": "special", "requirement": 150, "icon": "🎓"},
 ]
 
 

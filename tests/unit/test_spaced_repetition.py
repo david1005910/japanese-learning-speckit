@@ -7,7 +7,7 @@ from src.learning.spaced_repetition import Card, sm2_algorithm, _calculate_maste
 
 
 def make_card(**kwargs):
-    defaults = dict(word_id=1, simplified="你好", pinyin="nǐ hǎo", definitions=["안녕하세요"])
+    defaults = dict(word_id=1, simplified="こんにちは", pinyin="konnichiwa", definitions=["안녕하세요"])
     defaults.update(kwargs)
     return Card(**defaults)
 

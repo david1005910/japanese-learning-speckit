@@ -37,29 +37,29 @@ class TestSessionManagement:
 
 class TestWordMastery:
     def test_add_new_word(self, tracker):
-        word = {"simplified": "你好", "traditional": "你好", "pinyin": "nǐ hǎo",
+        word = {"simplified": "こんにちは", "traditional": "こんにちは", "pinyin": "konnichiwa",
                 "definitions": ["안녕하세요"]}
         tracker.update_word_mastery(word, True)
-        data = tracker.get_word_data("你好")
+        data = tracker.get_word_data("こんにちは")
         assert data is not None
-        assert data["simplified"] == "你好"
+        assert data["simplified"] == "こんにちは"
         assert data["times_practiced"] == 1
         assert data["times_correct"] == 1
 
     def test_word_mastery_increments(self, tracker):
-        word = {"simplified": "谢谢", "pinyin": "xiè xiè", "definitions": ["감사합니다"]}
+        word = {"simplified": "ありがとう", "pinyin": "arigatou", "definitions": ["감사합니다"]}
         tracker.update_word_mastery(word, True)
         tracker.update_word_mastery(word, False)
-        data = tracker.get_word_data("谢谢")
+        data = tracker.get_word_data("ありがとう")
         assert data["times_practiced"] == 2
         assert data["times_correct"] == 1
 
     def test_words_for_review(self, tracker):
-        word = {"simplified": "再见", "pinyin": "zài jiàn", "definitions": ["안녕히"]}
+        word = {"simplified": "さようなら", "pinyin": "sayounara", "definitions": ["안녕히 가세요"]}
         tracker.update_word_mastery(word, True)
         # After initial add, next_review is None or in past → should appear
         reviews = tracker.get_words_for_review(10)
-        assert any(r[0] == "再见" for r in reviews)
+        assert any(r[0] == "さようなら" for r in reviews)
 
 
 class TestUserProgress:

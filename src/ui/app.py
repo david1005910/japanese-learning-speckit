@@ -1,5 +1,5 @@
 """
-Streamlit 웹 인터페이스 - AI 기반 중국어 학습 프로그램
+Streamlit 웹 인터페이스 - AI 기반 일본어 학습 프로그램
 spec-kit 사양에 따른 풀스택 구현
 """
 
@@ -19,10 +19,10 @@ try:
 except ImportError:
     pass
 
-from src.core.data_parser import ChineseDataParser
+from src.core.data_parser import JapaneseDataParser
 from src.core.lesson_manager import LessonManager
 from src.core.progress_tracker import ProgressTracker
-from src.ai.ai_tutor import ChineseAITutor
+from src.ai.ai_tutor import JapaneseAITutor
 from src.ai.agents import OrchestratorAgent, EvalAgent
 from src.speech.speech_handler import SpeechHandler
 from src.learning.gamification import GamificationSystem, calculate_level, xp_progress_in_level
@@ -30,11 +30,12 @@ from src.learning.spaced_repetition import SpacedRepetitionSystem
 from src.ui.tone_diagram import (
     render_all_tones_chart, render_word_tone_diagram,
     tone_indicator_html, TONE_COLORS, TONE_NAMES_KR,
+    PITCH_TYPE_NAMES,
 )
 
 st.set_page_config(
-    page_title="중국어 학습",
-    page_icon="🇨🇳",
+    page_title="일본어 학습",
+    page_icon="🇯🇵",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -225,7 +226,7 @@ section[data-testid="stSidebar"] [role="option"],
 section[data-testid="stSidebar"] [role="option"] * {
     color: #fff !important; -webkit-text-fill-color: #fff !important;
 }
-/* 전역 popover / listbox (사이드바 밖 렌더링 대비) */
+/* 전역 popover / listbox */
 ul[role="listbox"],
 ul[role="listbox"] li,
 ul[role="listbox"] li *,
@@ -294,8 +295,8 @@ ul[role="listbox"] li:hover {
     background: linear-gradient(90deg, rgba(255,255,255,0.5) 0%, rgba(255,255,255,0) 100%);
     border-radius: 28px 28px 0 0;
 }
-.word-card .chinese { font-size: 3rem; font-weight: bold; color: #fff; text-shadow: 0 2px 12px rgba(236,72,153,0.5); }
-.word-card .pinyin  { font-size: 1.2rem; margin-top: 6px; color: #fde68a; text-shadow: 0 1px 4px rgba(0,0,0,0.3); }
+.word-card .japanese { font-size: 3rem; font-weight: bold; color: #fff; text-shadow: 0 2px 12px rgba(236,72,153,0.5); }
+.word-card .reading  { font-size: 1.2rem; margin-top: 6px; color: #fde68a; text-shadow: 0 1px 4px rgba(0,0,0,0.3); }
 
 /* ── XP 바 ── */
 .xp-bar  { height: 12px; border-radius: 8px; background: rgba(255,255,255,0.18); overflow: hidden; }
@@ -442,19 +443,19 @@ components.html("""
 """, height=0)
 
 # ─── 초기화 ────────────────────────────────────────────────────────────────────
-_CACHE_VERSION = 2  # bump to invalidate st.cache_resource
+_CACHE_VERSION = 3  # bump to invalidate st.cache_resource
 
 @st.cache_resource
 def init_resources(_v=_CACHE_VERSION):
-    parser = ChineseDataParser()
+    parser = JapaneseDataParser()
     tracker = ProgressTracker('database/learning_progress.db')
     gamification = GamificationSystem(tracker)
     srs = SpacedRepetitionSystem(tracker)
     speech = SpeechHandler('audio_cache')
-    ai_tutor = ChineseAITutor()
+    ai_tutor = JapaneseAITutor()
     orchestrator = OrchestratorAgent(tracker)
     eval_agent = EvalAgent()
-    vocabulary = parser.load_hsk_words(level=1)
+    vocabulary = parser.load_jlpt_words(level='N5')
     lesson_manager = LessonManager(vocabulary)
     return {
         "parser": parser,
@@ -509,10 +510,9 @@ def render_sidebar():
             "&copy; David HS Kim</div>",
             unsafe_allow_html=True,
         )
-        st.title("🇨🇳 중국어 학습")
+        st.title("🇯🇵 일본어 학습")
         st.markdown("---")
 
-        # 레벨 & XP 표시
         level_info = _cached_level_info()
         level = level_info["level"]
         xp_cur = level_info["current_in_level"]
@@ -533,7 +533,6 @@ def render_sidebar():
 
         st.markdown("---")
 
-        # nav_to()가 설정한 _nav_target을 selectbox 렌더 전에 적용
         if "_nav_target" in st.session_state:
             st.session_state["sidebar_sel"] = st.session_state.pop("_nav_target")
         elif "sidebar_sel" not in st.session_state:
@@ -550,10 +549,9 @@ def render_sidebar():
 
 # ─── 홈 ───────────────────────────────────────────────────────────────────────
 def show_home():
-    st.title("🇨🇳 중국어 학습 프로그램에 오신 것을 환영합니다!")
+    st.title("🇯🇵 일본어 학습 프로그램에 오신 것을 환영합니다!")
     st.markdown("AI 기반 · 간격 반복 · 게임화 학습")
 
-    # 오늘 학습 처리
     streak_result = get("gamification").update_streak()
     if not streak_result.get("already_done"):
         st.success(f"🔥 오늘도 학습 시작! 현재 연속: {streak_result.get('current_streak', 1)}일")
@@ -561,7 +559,6 @@ def show_home():
     stats = _cached_statistics()
     level_info = _cached_level_info()
 
-    # 주요 지표
     c1, c2, c3, c4 = st.columns(4)
     with c1:
         st.metric("레벨", f"Lv.{level_info['level']}", delta=f"{level_info['total_xp']} XP")
@@ -572,7 +569,6 @@ def show_home():
     with c4:
         st.metric("평균 퀴즈", f"{stats['average_quiz_score']:.1f}점")
 
-    # 학습 시작 버튼
     st.markdown("---")
     c1, c2, c3 = st.columns(3)
     with c1:
@@ -586,7 +582,6 @@ def show_home():
         if st.button("💬 AI와 대화하기", use_container_width=True):
             nav_to("💬 AI 회화")
 
-    # 학습 곡선
     curve = _cached_learning_curve(30)
     if curve:
         df = pd.DataFrame(curve, columns=["날짜", "세션수", "평균점수"])
@@ -597,65 +592,12 @@ def show_home():
         st.plotly_chart(fig, use_container_width=True)
 
 
-# ─── 간화 패턴 데이터 ──────────────────────────────────────────────────────────
-_SIMPLIFICATION_PATTERNS = {
-    # 부수 간화: 번체 부수 → (간체 부수, 설명)
-    "訁": ("讠", "말씀 언 부수 간화"),
-    "釒": ("钅", "쇠 금 부수 간화"),
-    "飠": ("饣", "밥 식 부수 간화"),
-    "糹": ("纟", "실 사 부수 간화"),
-    "車": ("车", "수레 거 간화"),
-    "門": ("门", "문 문 간화"),
-    "頁": ("页", "머리 혈 부수 간화"),
-    "馬": ("马", "말 마 간화"),
-    "鳥": ("鸟", "새 조 간화"),
-    "魚": ("鱼", "물고기 어 간화"),
-    # 전체 글자 간화
-    "國": ("国", "내부 간략화"),
-    "學": ("学", "상부 간략화"),
-    "書": ("书", "초서체 기반 간화"),
-    "東": ("东", "초서체 기반 간화"),
-    "來": ("来", "가로획 생략"),
-    "見": ("见", "하부 간략화"),
-    "買": ("买", "상부 생략"),
-    "賣": ("卖", "상부 간략화"),
-    "聽": ("听", "동음자 대체"),
-    "寫": ("写", "하부 간략화"),
-    "華": ("华", "대폭 간략화"),
-    "開": ("开", "문(門) 생략"),
-    "關": ("关", "문(門) 생략"),
-    "謝": ("谢", "讠 부수 간화"),
-    "說": ("说", "讠 부수 간화"),
-    "話": ("话", "讠 부수 간화"),
-    "語": ("语", "讠 부수 간화"),
-    "認": ("认", "讠 부수 간화"),
-    "歡": ("欢", "대폭 간략화"),
-    "現": ("现", "见 부수 간화"),
-    "麼": ("么", "대폭 간략화"),
-    "裡": ("里", "동음자 대체"),
-    "裏": ("里", "동음자 대체"),
-    "後": ("后", "고대 한자 차용"),
-    "師": ("师", "좌변 간략화"),
-    "習": ("习", "상부 생략"),
-}
-
-
-def _get_simplification_note(traditional_char: str, simplified_char: str) -> str:
-    """번체→간체 변환에 대한 간화 패턴 설명 반환."""
-    if traditional_char in _SIMPLIFICATION_PATTERNS:
-        expected_simp, desc = _SIMPLIFICATION_PATTERNS[traditional_char]
-        if expected_simp == simplified_char:
-            return desc
-    return ""
-
-
 # ─── 단어 학습 ─────────────────────────────────────────────────────────────────
 def show_vocabulary_lesson():
     st.header("📚 단어 학습")
 
     vocab = get("vocabulary")
 
-    # ── 레슨이 진행 중이 아닐 때만 설정 UI 표시 ─────────────────────────────
     if "lesson_words" not in st.session_state:
         c1, c2 = st.columns([1, 2])
         with c1:
@@ -676,7 +618,6 @@ def show_vocabulary_lesson():
             if not words:
                 st.warning("이 레슨에 단어가 없습니다.")
                 return
-            # 이전 레슨 위젯 키 전부 정리
             if "lesson_words" in st.session_state:
                 for j in range(len(st.session_state.lesson_words)):
                     for pfx in ("learned_", "show_def_", "tts_bytes_"):
@@ -685,7 +626,7 @@ def show_vocabulary_lesson():
             st.session_state.lesson_words = words
             st.session_state.lesson_session_id = session_id
             st.session_state.lesson_learned = {}
-            st.session_state.lesson_idx = 0   # ← 항상 0으로 리셋
+            st.session_state.lesson_idx = 0
             st.rerun()
 
         st.info("레슨 번호를 선택하고 시작 버튼을 누르세요.")
@@ -694,14 +635,13 @@ def show_vocabulary_lesson():
     words = st.session_state.lesson_words
     total = len(words)
 
-    # 현재 단어 인덱스
     if "lesson_idx" not in st.session_state:
         st.session_state.lesson_idx = 0
 
     idx = st.session_state.lesson_idx
     learned_count = sum(1 for v in st.session_state.lesson_learned.values() if v)
 
-    # ── 상단 네비게이션 (항상 보임) ────────────────────────────────────────────
+    # ── 상단 네비게이션 ─────────────────────────────────────────────────────────
     nav_l, nav_mid, nav_r = st.columns([1, 6, 1])
     with nav_l:
         if idx > 0:
@@ -732,7 +672,6 @@ def show_vocabulary_lesson():
                 for ach in new_achievements:
                     st.balloons()
                     st.success(f"🏆 업적: {ach['icon']} {ach['name']}")
-            # 위젯 키 정리
             for j in range(total):
                 st.session_state.pop(f"show_def_{j}", None)
             for k in ["lesson_words", "lesson_session_id", "lesson_learned", "lesson_idx"]:
@@ -745,41 +684,41 @@ def show_vocabulary_lesson():
 
     word = words[idx]
     defs = word.get("definitions", [])
-    simplified = word["simplified"]
-    traditional = word.get("traditional", simplified)
-    is_same = (simplified == traditional)
+    kanji_form = word["simplified"]          # 한자 표기 (또는 카나)
+    reading_form = word.get("traditional", kanji_form)  # 히라가나 읽기
+    is_kana_only = (kanji_form == reading_form)
     is_learned = st.session_state.lesson_learned.get(idx, False)
 
-    # ── 병음 + 성조 배지 + 진행 표시 ──────────────────────────────────────────
-    syllables = get("parser").get_pinyin_with_tones(simplified)
-    tone_badges = " ".join(tone_indicator_html(s["tone_number"]) for s in syllables)
+    # ── 히라가나 읽기 + 피치 배지 ──────────────────────────────────────────────
+    syllables = get("parser").get_reading_with_pitch(kanji_form)
+    pitch_badges = " ".join(tone_indicator_html(s["tone_number"]) for s in syllables)
+    romaji = word.get("pinyin", "")
     st.markdown(
         f"<div style='text-align:center; font-size:1rem; opacity:0.85; margin-bottom:4px;'>"
-        f"{word.get('pinyin', '')} {tone_badges}"
+        f"{reading_form} {pitch_badges}"
+        f" &nbsp;|&nbsp; {romaji}"
         f" &nbsp;|&nbsp; {idx+1}/{total}</div>",
         unsafe_allow_html=True,
     )
 
-    # ── 한자 카드: Streamlit 컬럼으로 나란히 표시 ─────────────────────────────
-    if is_same:
-        # 간체자 = 번체자
+    # ── 단어 카드: 한자 / 히라가나 비교 ──────────────────────────────────────
+    if is_kana_only:
         st.markdown(
             f"<div class='word-card' style='text-align:center;'>"
-            f"<div style='font-size:4.5rem; font-weight:900; color:#fff; line-height:1;'>{simplified}</div>"
+            f"<div style='font-size:4.5rem; font-weight:900; color:#fff; line-height:1;'>{kanji_form}</div>"
             f"<div style='font-size:0.78rem; color:#86efac; margin-top:10px; font-weight:600;'>"
-            f"✅ 간체자 = 한자(漢字) 동일 — 중국·한국 모두 같은 형태</div></div>",
+            f"✅ 히라가나/카타카나 표기 — 한자 없이 가나로만 씁니다</div></div>",
             unsafe_allow_html=True,
         )
     else:
-        # 간체자 ≠ 번체자: 두 컬럼으로 분리
-        col_s, col_arrow, col_t = st.columns([5, 1, 5])
-        with col_s:
+        col_k, col_arrow, col_h = st.columns([5, 1, 5])
+        with col_k:
             st.markdown(
                 f"<div class='word-card' style='text-align:center; border-color:rgba(147,197,253,0.5);'>"
                 f"<div style='font-size:0.75rem; font-weight:700; color:#93c5fd; "
-                f"letter-spacing:1px; margin-bottom:8px;'>간체자 简体字</div>"
-                f"<div style='font-size:4rem; font-weight:900; color:#e0f2fe; line-height:1;'>{simplified}</div>"
-                f"<div style='font-size:0.65rem; margin-top:8px; color:rgba(147,197,253,0.7);'>중국 본토 표준</div>"
+                f"letter-spacing:1px; margin-bottom:8px;'>한자 漢字</div>"
+                f"<div style='font-size:4rem; font-weight:900; color:#e0f2fe; line-height:1;'>{kanji_form}</div>"
+                f"<div style='font-size:0.65rem; margin-top:8px; color:rgba(147,197,253,0.7);'>한자 표기</div>"
                 f"</div>",
                 unsafe_allow_html=True,
             )
@@ -789,34 +728,28 @@ def show_vocabulary_lesson():
                 "color:rgba(255,255,255,0.5);'>⇔</div>",
                 unsafe_allow_html=True,
             )
-        with col_t:
+        with col_h:
             st.markdown(
                 f"<div class='word-card' style='text-align:center; border-color:rgba(251,191,36,0.5);'>"
                 f"<div style='font-size:0.75rem; font-weight:700; color:#fbbf24; "
-                f"letter-spacing:1px; margin-bottom:8px;'>한자(漢字) 繁體字</div>"
-                f"<div style='font-size:4rem; font-weight:900; color:#fef3c7; line-height:1;'>{traditional}</div>"
-                f"<div style='font-size:0.65rem; margin-top:8px; color:rgba(251,191,36,0.7);'>한국·대만·홍콩</div>"
+                f"letter-spacing:1px; margin-bottom:8px;'>히라가나 ひらがな</div>"
+                f"<div style='font-size:4rem; font-weight:900; color:#fef3c7; line-height:1;'>{reading_form}</div>"
+                f"<div style='font-size:0.65rem; margin-top:8px; color:rgba(251,191,36,0.7);'>읽기 (よみかた)</div>"
                 f"</div>",
                 unsafe_allow_html=True,
             )
 
-    # ── 한자 설명 + 간화 패턴 ───────────────────────────────────────────────────
-    if not is_same:
-        char_pairs = [(s, t) for s, t in zip(simplified, traditional) if s != t]
-        diff_parts = []
-        for s, t in char_pairs:
-            note = _get_simplification_note(t, s)
-            if note:
-                diff_parts.append(f"{t}→{s} ({note})")
-            else:
-                diff_parts.append(f"{t}→{s}")
-        diff_note = "  \n변환된 글자: " + " · ".join(diff_parts) if diff_parts else ""
-        st.info(
-            f"📖 **간체자(简体字)** — 1950년대 중국이 획수를 줄여 만든 현대 표준 문자.  \n"
-            f"**번체자(繁體字) = 한자(漢字)** — 수천 년 사용된 정자(正字). 한국·대만·홍콩 기준.{diff_note}"
-        )
+    # ── 한자/가나 설명 ──────────────────────────────────────────────────────────
+    pitch_type = word.get("pitch_accent", 0)
+    pitch_name = PITCH_TYPE_NAMES.get(min(pitch_type, 3), f"{pitch_type}형")
+    if is_kana_only:
+        st.success("✅ 이 단어는 히라가나 또는 카타카나로만 표기합니다.")
     else:
-        st.success("✅ 간체자와 한자(번체자)가 동일한 글자입니다. 중국·한국 모두 같은 형태를 사용합니다.")
+        st.info(
+            f"📖 **한자 표기**: {kanji_form} — 일상적으로 한자와 히라가나를 함께 사용합니다.  \n"
+            f"**읽기**: {reading_form} ({romaji})  \n"
+            f"**피치 악센트**: {pitch_name}"
+        )
 
     # ── 뜻 보기 ────────────────────────────────────────────────────────────────
     show_key = f"show_def_{idx}"
@@ -836,17 +769,17 @@ def show_vocabulary_lesson():
             unsafe_allow_html=True,
         )
 
-    # ── TTS 발음 (버튼 + 오디오 플레이어 한 줄) ─────────────────────────────────
+    # ── TTS 발음 ────────────────────────────────────────────────────────────────
     tts_key = f"tts_bytes_{idx}"
     col_tts_btn, col_tts_player = st.columns([1, 3])
     with col_tts_btn:
         if st.button("🔊 발음 듣기", key=f"tts_btn_{idx}", use_container_width=True):
             try:
-                tts_data = get("speech").tts_bytes(simplified)
+                tts_data = get("speech").tts_bytes(kanji_form)
                 if tts_data:
                     st.session_state[tts_key] = tts_data
                 else:
-                    st.warning(f"TTS 오류 — 병음: {word.get('pinyin', '')}")
+                    st.warning(f"TTS 오류 — 읽기: {reading_form}")
             except Exception as e:
                 st.error(f"TTS 예외: {e}")
     with col_tts_player:
@@ -893,71 +826,65 @@ def show_pronunciation():
     parser = get("parser")
     vocab = get("vocabulary")
 
-    # ── Section A: 성조 소개 ──────────────────────────────────────────────────
-    st.subheader("A. 사성 소개")
+    # ── Section A: 피치 악센트 소개 ───────────────────────────────────────────
+    st.subheader("A. 피치 악센트 소개")
     st.markdown(
-        "중국어는 **성조 언어**입니다. 같은 음절이라도 성조에 따라 의미가 완전히 달라집니다."
+        "일본어는 **피치 악센트(ピッチアクセント) 언어**입니다. "
+        "같은 발음이라도 음의 높낮이 패턴에 따라 의미가 달라질 수 있습니다."
     )
 
-    # 전체 성조 다이어그램
     chart_png = render_all_tones_chart()
     if chart_png:
         st.image(chart_png, use_container_width=True)
     else:
         st.info("matplotlib가 설치되어 있지 않아 다이어그램을 표시할 수 없습니다.")
 
-    # 사성 표 (인라인 배지 포함)
-    st.markdown("#### 사성 + 경성")
-    tone_table = """
-| 성조 | 이름 | 피치 패턴 | 설명 |
+    st.markdown("#### 4가지 피치 악센트 타입")
+    pitch_table = """
+| 타입 | 이름 | 패턴 (4모라 예시) | 설명 |
 |------|------|-----------|------|
-| {} 1성 | 음평 (阴平) | 55 — 높고 평탄 | 높은 음을 일정하게 유지 |
-| {} 2성 | 양평 (阳平) | 35 — 올라감 | 중간에서 높은 음으로 상승 |
-| {} 3성 | 상성 (上声) | 214 — 내려갔다 올라감 | 낮게 내려갔다가 다시 올라감 |
-| {} 4성 | 거성 (去声) | 51 — 내려감 | 높은 음에서 급격히 하강 |
-| {} 경성 | 경성 (轻声) | — | 짧고 가볍게 |
-""".format(
-        tone_indicator_html(1), tone_indicator_html(2),
-        tone_indicator_html(3), tone_indicator_html(4),
-        tone_indicator_html(5),
-    )
-    st.markdown(tone_table, unsafe_allow_html=True)
+| 0형 | 平板型 (へいばん) | L H H H | 첫 모라 낮고 이후 높게 유지 |
+| 1형 | 頭高型 (あたまだか) | H L L L | 첫 모라 높고 즉시 낮아짐 |
+| 2형 | 中高型 (なかだか) | L H L L | 두 번째 모라 높고 이후 낮아짐 |
+| N형 | 尾高型 (おだか) | L H H H | 平板型과 같으나 조사 앞에서 낮아짐 |
+"""
+    st.markdown(pitch_table)
 
-    # "ma" 예시 + TTS
-    st.markdown("#### 대표 예시: **ma** 의 다섯 가지 의미")
-    ma_examples = [
-        ("妈", "mā", "1성", "엄마"),
-        ("麻", "má", "2성", "삼(대마)"),
-        ("马", "mǎ", "3성", "말"),
-        ("骂", "mà", "4성", "욕하다"),
-        ("吗", "ma", "경성", "~인가?"),
+    # 대표 예시 단어들
+    st.markdown("#### 대표 예시: 피치 악센트 비교")
+    pitch_examples = [
+        ("日本語", "にほんご", "0형", "일본어", 0),
+        ("先生", "せんせい", "3형", "선생님", 3),
+        ("天気", "てんき", "1형", "날씨", 1),
+        ("友達", "ともだち", "0형", "친구", 0),
+        ("今日", "きょう", "1형", "오늘", 1),
     ]
     cols = st.columns(5)
-    for col, (char, py, tone_label, meaning) in zip(cols, ma_examples):
+    for col, (kanji, reading, type_label, meaning, ptype) in zip(cols, pitch_examples):
         with col:
             st.markdown(
                 f"<div style='text-align:center;'>"
-                f"<div style='font-size:2.5rem; font-weight:900;'>{char}</div>"
-                f"<div style='font-size:0.9rem; color:#fde68a;'>{py}</div>"
-                f"<div style='font-size:0.75rem; opacity:0.7;'>{tone_label}</div>"
+                f"<div style='font-size:1.8rem; font-weight:900;'>{kanji}</div>"
+                f"<div style='font-size:0.85rem; color:#fde68a;'>{reading}</div>"
+                f"<div style='font-size:0.75rem; opacity:0.7;'>{type_label}</div>"
                 f"<div style='font-size:0.75rem;'>{meaning}</div>"
                 f"</div>",
                 unsafe_allow_html=True,
             )
-            ma_tts_key = f"ma_tts_data_{char}"
-            if st.button(f"🔊 {char}", key=f"ma_tts_{char}", use_container_width=True):
-                tts_data = get("speech").tts_bytes(char)
+            ex_tts_key = f"ex_tts_data_{kanji}"
+            if st.button(f"🔊 {kanji}", key=f"ex_tts_{kanji}", use_container_width=True):
+                tts_data = get("speech").tts_bytes(kanji)
                 if tts_data:
-                    st.session_state[ma_tts_key] = tts_data
-            if ma_tts_key in st.session_state:
-                st.audio(st.session_state[ma_tts_key], format="audio/mp3")
+                    st.session_state[ex_tts_key] = tts_data
+            if ex_tts_key in st.session_state:
+                st.audio(st.session_state[ex_tts_key], format="audio/mp3")
 
     st.markdown("---")
 
-    # ── Section B: 단어 성조 탐색 ────────────────────────────────────────────
-    st.subheader("B. 단어 성조 탐색")
+    # ── Section B: 단어 피치 악센트 탐색 ─────────────────────────────────────
+    st.subheader("B. 단어 피치 악센트 탐색")
 
-    word_options = [f"{w['simplified']} ({w.get('pinyin', '')})" for w in vocab]
+    word_options = [f"{w['simplified']} ({w.get('traditional', '')})" for w in vocab]
     selected_idx = st.selectbox(
         "단어를 선택하세요",
         range(len(word_options)),
@@ -967,62 +894,62 @@ def show_pronunciation():
 
     if selected_idx is not None:
         word = vocab[selected_idx]
-        simplified = word["simplified"]
-        syllables = parser.get_pinyin_with_tones(simplified)
-        tone_nums = parser.get_tone_numbers(simplified)
+        kanji = word["simplified"]
+        syllables = parser.get_reading_with_pitch(kanji)
+        pitch_pattern = parser.get_pitch_pattern(word)
 
-        # 한자 표시 + 음절별 성조 배지
+        # 단어 표시 + 모라별 피치 배지
         badge_html = " ".join(
             f"{syl['syllable']} {tone_indicator_html(syl['tone_number'])}"
             for syl in syllables
         )
+        pitch_type = word.get("pitch_accent", 0)
+        pitch_name = PITCH_TYPE_NAMES.get(min(pitch_type, 3), f"{pitch_type}형")
         st.markdown(
             f"<div style='text-align:center; margin:16px 0;'>"
-            f"<div style='font-size:3.5rem; font-weight:900;'>{simplified}</div>"
+            f"<div style='font-size:3.5rem; font-weight:900;'>{kanji}</div>"
             f"<div style='font-size:1.1rem; margin-top:8px;'>{badge_html}</div>"
             f"<div style='font-size:0.85rem; color:#fde68a; margin-top:4px;'>"
-            f"{word.get('pinyin', '')}</div>"
+            f"{word.get('traditional', '')} / {word.get('pinyin', '')} — {pitch_name}</div>"
             f"</div>",
             unsafe_allow_html=True,
         )
 
-        # 성조 곡선 다이어그램
         diagram_png = render_word_tone_diagram(syllables)
         if diagram_png:
             st.image(diagram_png, use_container_width=True)
 
-        # TTS 재생
         pron_tts_key = "pron_tts_word_data"
         if st.button("🔊 발음 듣기", key="pron_tts_word", use_container_width=True):
-            tts_data = get("speech").tts_bytes(simplified)
+            tts_data = get("speech").tts_bytes(kanji)
             if tts_data:
                 st.session_state[pron_tts_key] = tts_data
         if pron_tts_key in st.session_state:
             st.audio(st.session_state[pron_tts_key], format="audio/mp3")
 
-        # 뜻
         defs = word.get("definitions", [])
         if defs:
             st.markdown(f"**뜻:** {' / '.join(defs)}")
 
     st.markdown("---")
 
-    # ── Section C: 성조 퀴즈 ──────────────────────────────────────────────────
-    st.subheader("C. 성조 퀴즈")
-    st.caption("한자를 보고 올바른 성조 번호를 맞추세요!")
+    # ── Section C: 피치 악센트 퀴즈 ──────────────────────────────────────────
+    st.subheader("C. 피치 악센트 퀴즈")
+    st.caption("단어를 보고 각 모라의 피치(H/L)를 맞추세요!")
 
     if "tone_quiz" not in st.session_state:
-        if st.button("🎯 성조 퀴즈 시작", type="primary", use_container_width=True):
+        if st.button("🎯 피치 악센트 퀴즈 시작", type="primary", use_container_width=True):
             import random
             quiz_words = random.sample(vocab, min(5, len(vocab)))
             questions = []
             for w in quiz_words:
-                tones = parser.get_tone_numbers(w["simplified"])
-                if tones:
+                pattern = parser.get_pitch_pattern(w)
+                if pattern:
                     questions.append({
                         "word": w["simplified"],
+                        "reading": w.get("traditional", w["simplified"]),
                         "pinyin": w.get("pinyin", ""),
-                        "tones": tones,
+                        "tones": pattern,  # list of 1(L)/2(H)
                     })
             st.session_state.tone_quiz = questions
             st.rerun()
@@ -1032,14 +959,16 @@ def show_pronunciation():
         with st.form("tone_quiz_form"):
             user_answers = {}
             for i, q in enumerate(questions):
+                hl_correct = " ".join("H" if p == 2 else "L" for p in q["tones"])
                 st.markdown(
-                    f"**Q{i+1}.** 다음 단어의 각 글자 성조를 순서대로 입력하세요: "
-                    f"<span style='font-size:1.8rem; font-weight:700;'>{q['word']}</span>",
+                    f"**Q{i+1}.** 다음 단어의 각 모라 피치를 H/L로 입력하세요: "
+                    f"<span style='font-size:1.8rem; font-weight:700;'>{q['word']}</span> "
+                    f"<span style='font-size:0.9rem; color:#fde68a;'>({q['reading']})</span>",
                     unsafe_allow_html=True,
                 )
-                st.caption(f"글자 수: {len(q['tones'])}개  |  1~4 또는 5(경성)를 공백으로 구분")
+                st.caption(f"모라 수: {len(q['tones'])}개  |  H 또는 L을 공백으로 구분 (예: L H H)")
                 user_answers[i] = st.text_input(
-                    f"성조 번호 (예: 3 3)", key=f"tq_{i}",
+                    f"피치 패턴 (예: L H H)", key=f"tq_{i}",
                     label_visibility="collapsed",
                 )
 
@@ -1047,28 +976,31 @@ def show_pronunciation():
 
         if submitted:
             correct = 0
-            total = len(questions)
+            total_q = len(questions)
             for i, q in enumerate(questions):
-                answer_str = user_answers.get(i, "").strip()
-                try:
-                    user_tones = [int(x) for x in answer_str.split()]
-                except ValueError:
-                    user_tones = []
+                answer_str = user_answers.get(i, "").strip().upper()
+                parts = answer_str.split()
+                user_pattern = []
+                for p in parts:
+                    if p == "H":
+                        user_pattern.append(2)
+                    elif p == "L":
+                        user_pattern.append(1)
 
-                if user_tones == q["tones"]:
+                if user_pattern == q["tones"]:
                     correct += 1
                     badge_html = " ".join(tone_indicator_html(t) for t in q["tones"])
-                    st.success(f"Q{i+1} ✓ {q['word']} ({q['pinyin']}) — {badge_html}", icon="✅")
+                    st.success(f"Q{i+1} ✓ {q['word']} ({q['reading']}) — {badge_html}", icon="✅")
                 else:
-                    expected = " ".join(str(t) for t in q["tones"])
+                    expected = " ".join("H" if t == 2 else "L" for t in q["tones"])
                     badge_html = " ".join(tone_indicator_html(t) for t in q["tones"])
                     st.markdown(
-                        f"Q{i+1} ✗ {q['word']} ({q['pinyin']}) — 정답: {expected} {badge_html}",
+                        f"Q{i+1} ✗ {q['word']} ({q['reading']}) — 정답: {expected} {badge_html}",
                         unsafe_allow_html=True,
                     )
 
-            pct = correct / total * 100 if total > 0 else 0
-            st.markdown(f"### 결과: {correct}/{total} ({pct:.0f}%)")
+            pct = correct / total_q * 100 if total_q > 0 else 0
+            st.markdown(f"### 결과: {correct}/{total_q} ({pct:.0f}%)")
             if pct >= 80:
                 st.success("🎉 훌륭해요!")
                 get("gamification").award_xp("quiz_correct")
@@ -1120,11 +1052,12 @@ def show_srs_review():
 
     st.progress((idx) / total, text=f"{idx+1}/{total}")
 
-    # 단어 카드
+    # 단어 카드 (한자 + 히라가나 읽기)
+    reading = card.get('traditional', card.get('simplified', ''))
     st.markdown(f"""
 <div class="word-card" style="max-width:400px; margin:auto;">
-  <div class="chinese">{card['simplified']}</div>
-  <div class="pinyin">{card.get('pinyin', '')}</div>
+  <div class="japanese">{card['simplified']}</div>
+  <div class="reading">{reading}</div>
 </div>""", unsafe_allow_html=True)
 
     if not st.session_state.srs_show_answer:
@@ -1146,7 +1079,7 @@ def show_srs_review():
         for col, (label, quality, _) in zip(cols, quality_labels):
             with col:
                 if st.button(label, use_container_width=True):
-                    result = get("srs").process_review(card["simplified"], quality)
+                    get("srs").process_review(card["simplified"], quality)
                     if quality >= 3:
                         st.session_state.srs_correct += 1
                         get("gamification").award_xp("quiz_correct")
@@ -1159,11 +1092,10 @@ def show_srs_review():
 # ─── AI 회화 ──────────────────────────────────────────────────────────────────
 def show_conversation():
     st.header("💬 AI 회화 연습")
-    st.caption("AI 튜터와 중국어로 대화하며 실력을 키우세요!")
+    st.caption("AI 튜터와 일본어로 대화하며 실력을 키우세요!")
 
     tutor = get("ai_tutor")
 
-    # ── API 키 상태 표시 및 런타임 입력 ──────────────────────────────────────
     if not tutor.has_api:
         with st.expander("⚙️ Claude API 키 설정 (선택 — 없어도 기본 대화 가능)", expanded=True):
             st.markdown("API 키를 설정하면 **진짜 AI 선생님**과 자유로운 대화가 가능합니다.")
@@ -1201,16 +1133,13 @@ def show_conversation():
         st.session_state.chat_session_id = get("tracker").start_session(0, "conversation")
         st.session_state.chat_turn = 0
 
-    # 음성 모드 토글
     voice_mode = st.toggle("🎤 음성 모드", value=False, key="voice_mode_toggle",
                            help="켜면 AI 응답을 자동 재생하고, 마이크로 입력할 수 있습니다.")
 
-    # 대화 기록 표시
     for i, msg in enumerate(st.session_state.chat_history):
         with st.chat_message(msg["role"]):
             st.write(msg["content"])
             if msg["role"] == "assistant":
-                # TTS 재생 버튼 (음성 모드면 최신 응답 자동 재생)
                 ai_text_for_tts = msg["content"].split("\n")[0]
                 is_latest = (i == len(st.session_state.chat_history) - 1)
                 chat_tts_key = f"chat_tts_data_{i}"
@@ -1224,7 +1153,6 @@ def show_conversation():
                             st.caption("TTS를 사용할 수 없습니다.")
                 if chat_tts_key in st.session_state:
                     st.audio(st.session_state[chat_tts_key], format='audio/mp3')
-                # 음성 모드 + 최신 응답 → 자동 재생
                 if voice_mode and is_latest and st.session_state.get("play_tts_latest", False):
                     tts_data = get("speech").tts_bytes(ai_text_for_tts)
                     if tts_data:
@@ -1255,7 +1183,7 @@ def show_conversation():
                 if audio_value is not None:
                     raw_bytes = audio_value.read()
                     with st.spinner("🎙️ 음성 인식 중..."):
-                        stt_result = get("speech").stt_from_bytes(raw_bytes, language="zh-CN")
+                        stt_result = get("speech").stt_from_bytes(raw_bytes, language="ja-JP")
                     if stt_result:
                         st.session_state.voice_transcribed = stt_result
                     elif stt_result == "":
@@ -1274,12 +1202,10 @@ def show_conversation():
                     del st.session_state.voice_transcribed
                     st.rerun()
             else:
-                st.caption("중국어로 말하면 자동으로 텍스트로 변환됩니다.")
+                st.caption("일본어로 말하면 자동으로 텍스트로 변환됩니다.")
 
-    # 사용자 입력 (텍스트)
-    user_input = st.chat_input("중국어 또는 한국어로 입력하세요...")
+    user_input = st.chat_input("일본어 또는 한국어로 입력하세요...")
 
-    # 음성 입력 대기 처리
     if not user_input and "pending_voice_input" in st.session_state:
         user_input = st.session_state.pop("pending_voice_input")
 
@@ -1289,22 +1215,20 @@ def show_conversation():
         with st.spinner("AI 튜터가 응답 중..."):
             response = get("ai_tutor").chat_practice(user_input)
 
-        ai_text = response.get("response", "很好！继续加油！")
-        pinyin = response.get("response_pinyin", "")
+        ai_text = response.get("response", "いいですね！頑張ってください！")
+        romaji = response.get("response_pinyin", "")
         translation = response.get("response_translation", "")
 
         display = ai_text
-        if pinyin:
-            display += f"\n*{pinyin}*"
+        if romaji:
+            display += f"\n*{romaji}*"
         if translation:
             display += f"\n**{translation}**"
 
         st.session_state.chat_history.append({"role": "assistant", "content": display})
         st.session_state.chat_corrections.append(response)
-        # 음성 모드: 최신 응답 자동 재생 플래그
         st.session_state.play_tts_latest = True
 
-        # 저장
         st.session_state.chat_turn += 1
         get("tracker").save_conversation_turn(
             st.session_state.chat_session_id,
@@ -1316,7 +1240,6 @@ def show_conversation():
         get("gamification").award_xp("conversation_turn")
         st.rerun()
 
-    # 대화 초기화
     col1, col2 = st.columns(2)
     with col1:
         if st.button("🗑️ 대화 초기화"):
@@ -1347,7 +1270,6 @@ def show_quiz():
     vocab = get("vocabulary")
     stats = _cached_statistics()
 
-    # 퀴즈 설정
     if "quiz_data" not in st.session_state:
         c1, c2, c3 = st.columns(3)
         with c1:
@@ -1355,14 +1277,12 @@ def show_quiz():
         with c2:
             lesson_start = st.slider("레슨 시작", 0, max(0, len(vocab) // 10 - 1), 0)
         with c3:
-            st.write("")  # spacer
+            st.write("")
 
         if st.button("🎯 퀴즈 시작", type="primary"):
             word_slice = vocab[lesson_start * 10: lesson_start * 10 + 500]
             if not word_slice:
                 word_slice = vocab
-            recent_scores = []
-            # 최근 점수 기반 adaptive
             recent_scores = [stats.get("average_quiz_score", 70)] * 3
 
             questions = get("eval_agent").generate_adaptive_quiz(word_slice, recent_scores, count)
@@ -1418,7 +1338,6 @@ def show_quiz():
         if percentage >= 100:
             get("gamification").award_xp("quiz_perfect")
 
-        # 결과 표시
         st.markdown(f"## 결과: {score}/{total_points}점 ({percentage:.1f}%)")
         if percentage >= 80:
             st.success("🎉 훌륭해요!")
@@ -1437,7 +1356,6 @@ def show_quiz():
             if r.get("explanation"):
                 st.caption(r["explanation"])
 
-        # 새 퀴즈
         if st.button("🔄 새 퀴즈"):
             for k in ["quiz_data", "quiz_answers", "quiz_session_id"]:
                 if k in st.session_state:
@@ -1452,7 +1370,6 @@ def show_progress():
     stats = _cached_statistics()
     level_info = _cached_level_info()
 
-    # 주요 지표
     c1, c2, c3, c4 = st.columns(4)
     with c1:
         st.metric("레벨", f"Lv.{level_info['level']}")
@@ -1463,13 +1380,11 @@ def show_progress():
     with c4:
         st.metric("마스터 단어", f"{stats['mastered_words']}개")
 
-    # XP 진행바
     st.markdown(f"**다음 레벨까지**: {level_info['current_in_level']} / {level_info['xp_for_next_level']} XP")
     st.progress(level_info["progress_percent"] / 100)
 
     st.markdown("---")
 
-    # 단어 마스터리 분포
     col_chart, col_review = st.columns([2, 1])
 
     with col_chart:
@@ -1493,7 +1408,6 @@ def show_progress():
         else:
             st.success("복습할 단어가 없습니다! 🎉")
 
-    # 데이터 에이전트 인사이트
     st.markdown("---")
     st.subheader("💡 학습 인사이트")
     data_agent = get("orchestrator").data_agent
@@ -1516,7 +1430,6 @@ def show_achievements():
         st.info("아직 업적이 없습니다. 학습을 시작하면 업적을 달성할 수 있어요!")
         return
 
-    # 카테고리별 분류
     categories = {"words": "📖 단어", "streak": "🔥 연속", "score": "🎯 점수",
                   "time": "⏱️ 시간", "special": "⭐ 특별"}
 

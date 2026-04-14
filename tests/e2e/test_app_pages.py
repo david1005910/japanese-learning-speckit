@@ -1,5 +1,5 @@
 """
-E2E tests for Chinese Learning Streamlit App using Playwright.
+E2E tests for Japanese Learning Streamlit App using Playwright.
 
 Prerequisites:
   1. Streamlit app running: python -m streamlit run src/ui/app.py
@@ -133,8 +133,7 @@ class TestWordStudyPage:
         page.goto(APP_URL, timeout=TIMEOUT)
         page.wait_for_load_state("networkidle", timeout=TIMEOUT)
         navigate_to_page(page, "📚 단어 학습")
-        # Should show at least one word card (Chinese characters visible)
-        # The word-card div has Chinese text
+        # Should show at least one word card (Japanese characters visible)
         page.wait_for_timeout(1000)
         content = page.content()
         assert len(content) > 1000  # page has substantial content

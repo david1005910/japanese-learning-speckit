@@ -63,20 +63,20 @@ class ContentAgent:
     def __init__(self):
         self.client = _get_client()
 
-    def generate_lesson(self, words: List[str], level: str = "HSK1", theme: str = None) -> dict:
+    def generate_lesson(self, words: List[str], level: str = "JLPT_N5", theme: str = None) -> dict:
         """
         단어 리스트로 학습 레슨 생성
 
         Args:
-            words: 한자 단어 리스트
-            level: HSK 레벨
+            words: 일본어 단어 리스트
+            level: JLPT 레벨
             theme: 주제 (선택)
 
         Returns:
             {"dialogues": [...], "grammar_points": [...], "exercises": [...]}
         """
         theme_str = f"주제: {theme}" if theme else "일상 회화"
-        prompt = f"""다음 중국어 단어들로 {level} 레벨 학습 자료를 만들어주세요.
+        prompt = f"""다음 일본어 단어들로 {level} 레벨 학습 자료를 만들어주세요.
 단어: {', '.join(words)}
 {theme_str}
 
@@ -85,8 +85,8 @@ JSON 형식으로 응답:
   "dialogues": [
     {{
       "context": "상황 설명",
-      "chinese": "중국어 대화",
-      "pinyin": "병음",
+      "japanese": "일본어 대화",
+      "romaji": "로마자",
       "korean": "한국어 번역"
     }}
   ],
@@ -94,12 +94,11 @@ JSON 형식으로 응답:
   "exercises": ["연습 문제 1", "연습 문제 2"]
 }}"""
 
-        system = "당신은 중국어 교육 전문가입니다. 한국어 학습자를 위한 HSK 학습 자료를 만듭니다."
+        system = "당신은 일본어 교육 전문가입니다. 한국어 학습자를 위한 JLPT 학습 자료를 만듭니다."
         response = _call_claude(self.client, system, prompt)
 
         if response:
             try:
-                # JSON 블록 추출
                 json_match = re.search(r'\{.*\}', response, re.DOTALL)
                 if json_match:
                     return json.loads(json_match.group())
@@ -111,18 +110,18 @@ JSON 형식으로 응답:
             "dialogues": [
                 {
                     "context": "기본 인사",
-                    "chinese": "你好！你叫什么名字？",
-                    "pinyin": "Nǐ hǎo! Nǐ jiào shénme míngzi?",
+                    "japanese": "こんにちは！お名前は何ですか？",
+                    "romaji": "Konnichiwa! Onamae wa nan desu ka?",
                     "korean": "안녕하세요! 이름이 뭐예요?",
                 }
             ],
-            "grammar_points": ["叫 + 名字 (이름 표현)", "是 구문 (A는 B입니다)"],
-            "exercises": ["빈칸 채우기: 我___学生。(是)", "번역: 안녕하세요 → ___"],
+            "grammar_points": ["は + です (A는 B입니다)", "〜ですか？ (〜인가요? 질문형)"],
+            "exercises": ["빈칸 채우기: 私___学生です。(は)", "번역: 안녕하세요 → ___"],
         }
 
     def generate_dialogue(self, vocabulary: List[str], situation: str, num_exchanges: int = 4) -> dict:
         """
-        특정 상황에 맞는 대화문 생성
+        특정 상황에 맞는 일본어 대화문 생성
 
         Args:
             vocabulary: 사용할 단어 목록
@@ -132,23 +131,23 @@ JSON 형식으로 응답:
         Returns:
             {"situation": str, "exchanges": [...], "grammar_notes": [...]}
         """
-        prompt = f"""다음 조건으로 중국어 대화문을 만들어주세요:
+        prompt = f"""다음 조건으로 일본어 대화문을 만들어주세요:
 - 상황: {situation}
 - 사용 단어: {', '.join(vocabulary)}
 - 대화 횟수: {num_exchanges}번 교환
-- 난이도: HSK 1-2급
+- 난이도: JLPT N5-N4
 
 JSON 형식:
 {{
   "situation": "상황 설명",
   "exchanges": [
-    {{"speaker": "A", "chinese": "", "pinyin": "", "korean": ""}},
-    {{"speaker": "B", "chinese": "", "pinyin": "", "korean": ""}}
+    {{"speaker": "A", "japanese": "", "romaji": "", "korean": ""}},
+    {{"speaker": "B", "japanese": "", "romaji": "", "korean": ""}}
   ],
   "grammar_notes": ["문법 노트"]
 }}"""
 
-        system = "당신은 중국어 교육 전문가입니다."
+        system = "당신은 일본어 교육 전문가입니다."
         response = _call_claude(self.client, system, prompt)
 
         if response:
@@ -162,8 +161,8 @@ JSON 형식:
         return {
             "situation": situation,
             "exchanges": [
-                {"speaker": "A", "chinese": "你好！", "pinyin": "Nǐ hǎo!", "korean": "안녕하세요!"},
-                {"speaker": "B", "chinese": "你好！", "pinyin": "Nǐ hǎo!", "korean": "안녕하세요!"},
+                {"speaker": "A", "japanese": "こんにちは！", "romaji": "Konnichiwa!", "korean": "안녕하세요!"},
+                {"speaker": "B", "japanese": "こんにちは！", "romaji": "Konnichiwa!", "korean": "안녕하세요!"},
             ],
             "grammar_notes": [],
         }
@@ -187,24 +186,24 @@ class TutorAgent:
         Returns:
             {
                 "response": str,
-                "response_pinyin": str,
+                "response_romaji": str,
                 "response_translation": str,
                 "corrections": [...],
                 "suggestions": [...],
                 "encouragement": str
             }
         """
-        system = f"""당신은 친절한 중국어 튜터입니다. 한국어를 사용하는 {user_level} 수준의 학습자와 대화합니다.
+        system = f"""당신은 친절한 일본어 튜터입니다. 한국어를 사용하는 {user_level} 수준의 학습자와 대화합니다.
 
 역할:
-1. 중국어로 자연스럽게 대화 (HSK 1-2급 수준)
+1. 일본어로 자연스럽게 대화 (JLPT N5-N4 수준)
 2. 문법 오류 교정
 3. 격려와 피드백 제공
 
 응답 형식 (JSON):
 {{
-  "response": "중국어 응답",
-  "response_pinyin": "병음",
+  "response": "일본어 응답",
+  "response_pinyin": "로마자",
   "response_translation": "한국어 번역",
   "corrections": [
     {{"original": "틀린 표현", "corrected": "올바른 표현", "explanation": "설명"}}
@@ -217,7 +216,7 @@ class TutorAgent:
 
         if self.client:
             try:
-                messages = self.conversation_history[-10:]  # 최근 10개만
+                messages = self.conversation_history[-10:]
                 response = self.client.messages.create(
                     model="claude-sonnet-4-5-20250929",
                     max_tokens=1024,
@@ -238,9 +237,9 @@ class TutorAgent:
 
         # 폴백 응답
         fallback = {
-            "response": "很好！继续加油！",
-            "response_pinyin": "Hěn hǎo! Jìxù jiāyóu!",
-            "response_translation": "매우 좋아요! 계속 화이팅!",
+            "response": "いいですね！頑張ってください！",
+            "response_pinyin": "Ii desu ne! Ganbatte kudasai!",
+            "response_translation": "좋아요! 화이팅!",
             "corrections": [],
             "suggestions": ["더 많은 단어를 사용해보세요!"],
             "encouragement": "잘 하고 있어요! 계속 연습하세요!",
@@ -253,12 +252,12 @@ class TutorAgent:
         문장의 문법 설명 생성
 
         Args:
-            sentence: 분석할 중국어 문장
+            sentence: 분석할 일본어 문장
 
         Returns:
             {"grammar_points": [...], "similar_examples": [...], "tips": [...]}
         """
-        prompt = f"""다음 중국어 문장을 한국어 학습자를 위해 설명해주세요: {sentence}
+        prompt = f"""다음 일본어 문장을 한국어 학습자를 위해 설명해주세요: {sentence}
 
 JSON 형식:
 {{
@@ -271,7 +270,7 @@ JSON 형식:
   "tips": ["학습 팁 1"]
 }}"""
 
-        system = "중국어 문법 전문가입니다. 한국어로 설명해주세요."
+        system = "일본어 문법 전문가입니다. 한국어로 설명해주세요."
         response = _call_claude(self.client, system, prompt)
 
         if response:
@@ -284,10 +283,10 @@ JSON 형식:
 
         return {
             "sentence": sentence,
-            "structure": "주어 + 동사 + 목적어",
+            "structure": "주어 + 목적어 + 동사 (SOV)",
             "grammar_points": [],
             "similar_examples": [],
-            "tips": ["기본 문형을 먼저 익히세요"],
+            "tips": ["기본 조사(は, が, を, に)를 먼저 익히세요"],
         }
 
     def reset_conversation(self):
@@ -306,7 +305,7 @@ class EvalAgent:
         적응형 퀴즈 생성 (성적 기반 난이도 조절)
 
         Args:
-            words: 단어 목록 (dict with simplified, pinyin, definitions)
+            words: 단어 목록 (dict with simplified, traditional, pinyin, definitions)
             recent_scores: 최근 퀴즈 점수 목록
             count: 문제 수
 
@@ -334,10 +333,9 @@ class EvalAgent:
         available = words[:count] if len(words) >= count else words
 
         for i, word in enumerate(available):
-            q_type = random.choice(["translation", "fill_blank", "pinyin"])
+            q_type = random.choice(["translation", "fill_blank", "reading"])
 
             if q_type == "translation":
-                # 중국어 → 한국어 선택
                 defs = word.get("definitions", ["모름"])
                 correct = defs[0] if defs else "모름"
                 wrong_words = [w for w in words if w != word]
@@ -352,7 +350,7 @@ class EvalAgent:
                     "question": f"'{word['simplified']}' 의 뜻은?",
                     "options": options,
                     "answer": correct,
-                    "explanation": f"{word['simplified']} ({word.get('pinyin', '')}) = {correct}",
+                    "explanation": f"{word['simplified']} ({word.get('traditional', '')}) = {correct}",
                     "points": 10 if difficulty == "hard" else 5,
                 })
 
@@ -362,28 +360,28 @@ class EvalAgent:
                 questions.append({
                     "id": f"q_{i}",
                     "type": "fill_blank",
-                    "question": f"'{meaning}'를 중국어로?",
+                    "question": f"'{meaning}'를 일본어로?",
                     "options": [],
                     "answer": word["simplified"],
                     "explanation": f"{meaning} = {word['simplified']}",
                     "points": 10,
                 })
 
-            elif q_type == "pinyin":
-                pinyin = word.get("pinyin", "")
+            elif q_type == "reading":
+                reading = word.get("traditional", "")
                 wrong_words = [w for w in words if w != word]
                 random.shuffle(wrong_words)
-                wrong_pinyins = [w.get("pinyin", "?") for w in wrong_words[:3]]
-                options = [pinyin] + wrong_pinyins
+                wrong_readings = [w.get("traditional", "?") for w in wrong_words[:3]]
+                options = [reading] + wrong_readings
                 random.shuffle(options)
 
                 questions.append({
                     "id": f"q_{i}",
-                    "type": "pinyin",
-                    "question": f"'{word['simplified']}' 의 병음은?",
+                    "type": "reading",
+                    "question": f"'{word['simplified']}' 의 읽기는?",
                     "options": options,
-                    "answer": pinyin,
-                    "explanation": f"{word['simplified']} = {pinyin}",
+                    "answer": reading,
+                    "explanation": f"{word['simplified']} → {reading} ({word.get('pinyin', '')})",
                     "points": 5,
                 })
 
@@ -433,7 +431,6 @@ class DataAgent:
         insights = []
         recommendations = []
 
-        # 인사이트 생성
         mastered = stats.get("mastered_words", 0)
         total = stats.get("total_words_learned", 0)
         if total > 0:
@@ -471,15 +468,7 @@ class DataAgent:
         }
 
     def predict_retention(self, word_list: List[str]) -> List[dict]:
-        """
-        단어 기억 유지율 예측 (간단한 규칙 기반)
-
-        Args:
-            word_list: 단어 목록
-
-        Returns:
-            단어별 유지율 예측
-        """
+        """단어 기억 유지율 예측 (간단한 규칙 기반)"""
         predictions = []
         for word in word_list:
             data = self.tracker.get_word_data(word)
@@ -490,7 +479,6 @@ class DataAgent:
             repetitions = data.get("repetitions", 0)
             ef = data.get("easiness_factor", 2.5)
 
-            # 단순 추정: 반복 횟수와 EF 기반
             retention = min(0.95, 0.5 + (repetitions * 0.1) + (ef - 1.3) * 0.1)
 
             predictions.append({
@@ -529,7 +517,7 @@ class OrchestratorAgent:
         intent = self._classify_intent(query)
 
         if intent == "learn":
-            words = context.get("current_words", ["你好", "谢谢", "再见"])
+            words = context.get("current_words", ["こんにちは", "ありがとう", "さようなら"])
             result = self.content_agent.generate_lesson(words)
             return {"intent": intent, "result": result, "agent_used": "ContentAgent"}
 

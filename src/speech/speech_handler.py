@@ -24,8 +24,8 @@ try:
 except ImportError:
     sr = None
 
-# 남성 중국어 음성 (Microsoft Edge Neural TTS)
-EDGE_VOICE_MALE_ZH = "zh-CN-YunxiNeural"
+# 남성 일본어 음성 (Microsoft Edge Neural TTS)
+EDGE_VOICE_MALE_JA = "ja-JP-KeitaNeural"
 
 
 class SpeechHandler:
@@ -40,7 +40,7 @@ class SpeechHandler:
         os.makedirs(self.audio_dir, exist_ok=True)
         self.tts_enabled = HAS_EDGE_TTS or (gTTS is not None)
 
-    def tts_bytes(self, text: str, lang: str = 'zh-cn', slow: bool = False, rate: str = "-30%") -> Optional[bytes]:
+    def tts_bytes(self, text: str, lang: str = 'ja', slow: bool = False, rate: str = "-30%") -> Optional[bytes]:
         """텍스트를 MP3 바이트로 변환 (남성 음성 우선)
 
         Args:
@@ -84,7 +84,7 @@ class SpeechHandler:
 
         try:
             cmd = [sys.executable, "-m", "edge_tts",
-                   "--voice", EDGE_VOICE_MALE_ZH,
+                   "--voice", EDGE_VOICE_MALE_JA,
                    "--text", text,
                    "--write-media", tmp_path]
             if rate:
@@ -106,7 +106,7 @@ class SpeechHandler:
             except OSError:
                 pass
 
-    def stt_from_bytes(self, audio_bytes: bytes, language: str = "zh-CN") -> Optional[str]:
+    def stt_from_bytes(self, audio_bytes: bytes, language: str = "ja-JP") -> Optional[str]:
         """
         오디오 바이트를 텍스트로 변환 (STT).
         st.audio_input()이 반환하는 WAV bytes를 받아 처리.
@@ -125,13 +125,13 @@ class SpeechHandler:
             print(f"STT error: {e}")
             return None
 
-    def text_to_speech(self, text: str, lang: str = 'zh-cn', slow: bool = False) -> Optional[str]:
+    def text_to_speech(self, text: str, lang: str = 'ja', slow: bool = False) -> Optional[str]:
         """
         텍스트를 음성으로 변환
-        
+
         Args:
-            text: 중국어 텍스트
-            lang: 언어 코드 (zh-cn: 간체자, zh-tw: 번체자)
+            text: 일본어 텍스트
+            lang: 언어 코드 (ja: 일본어)
             slow: 느린 발음 여부
             
         Returns:
@@ -176,7 +176,7 @@ class SpeechHandler:
         except Exception as e:
             print(f"Audio playback error: {e}")
     
-    def batch_generate(self, texts: list, lang: str = 'zh-cn') -> list:
+    def batch_generate(self, texts: list, lang: str = 'ja') -> list:
         """
         여러 텍스트를 한번에 음성으로 변환
         
@@ -245,25 +245,23 @@ if __name__ == "__main__":
     if handler.tts_enabled:
         print("Testing TTS...")
         
-        # 중국어 텍스트 생성
-        texts = ["你好", "谢谢", "再见"]
-        
+        # 일본어 텍스트 생성
+        texts = ["こんにちは", "ありがとう", "さようなら"]
+
         for text in texts:
             print(f"\nGenerating audio for: {text}")
-            audio_file = handler.text_to_speech(text)
-            
+            audio_file = handler.text_to_speech(text, lang='ja')
+
             if audio_file:
                 print(f"  Saved to: {audio_file}")
-                # 재생은 선택적
-                # handler.play_audio(audio_file)
-        
+
         # 캐시 정보
         cache_size = handler.get_cache_size()
         print(f"\nCache size: {cache_size:.2f} MB")
-        
+
         # 배치 생성 테스트
         print("\nBatch generation test:")
-        batch_texts = ["早上好", "晚安", "对不起"]
+        batch_texts = ["おはようございます", "おやすみなさい", "すみません"]
         audio_files = handler.batch_generate(batch_texts)
         print(f"Generated {len(audio_files)} audio files")
     else:

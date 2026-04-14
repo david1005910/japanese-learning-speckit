@@ -51,37 +51,37 @@ mypy src/
 
 ## Architecture
 
-Streamlit-based AI Chinese learning app targeting HSK 1-2 learners. **UI is in Korean**, content is Chinese with Korean translations.
+Streamlit-based AI Japanese learning app targeting JLPT N5-N4 learners. **UI is in Korean**, content is Japanese with Korean translations.
 
 ### Module Structure
 
 ```
 src/
 ├── ai/
-│   ├── ai_tutor.py          # Claude API integration for conversation, grammar explanation
+│   ├── ai_tutor.py          # Claude API integration for conversation, grammar explanation (JapaneseAITutor; ChineseAITutor alias kept)
 │   └── agents.py            # Multi-agent system: Orchestrator, Content, Tutor, Eval, Data
 ├── core/
-│   ├── data_parser.py       # Chinese vocabulary parsing, pinyin conversion, HSK word loading
+│   ├── data_parser.py       # Japanese vocabulary parsing, mora splitting, pitch accent pattern generation (JapaneseDataParser; ChineseDataParser alias kept)
 │   ├── lesson_manager.py    # Lesson creation (10 words/lesson), quiz generation
 │   └── progress_tracker.py  # SQLite DB manager (6 tables), statistics, SRS review queue
 ├── learning/
 │   ├── spaced_repetition.py # SM-2 algorithm implementation for review scheduling
 │   └── gamification.py      # XP system, level calculation (1.5x scaling), achievements
 ├── speech/
-│   └── speech_handler.py    # TTS: edge-tts (zh-CN-YunxiNeural male voice) with gTTS fallback
+│   └── speech_handler.py    # TTS: edge-tts (ja-JP-KeitaNeural male voice) with gTTS fallback
 └── ui/
     ├── app.py               # Streamlit multi-page app (Home, Vocab, Chat, Quiz, Progress, Pronunciation, SRS, Achievements)
-    └── tone_diagram.py      # Matplotlib-based tone pitch curve rendering (4 tones with color coding)
+    └── tone_diagram.py      # Matplotlib-based pitch accent curve rendering (H/L binary system: 1=L, 2=H)
 ```
 
 ### Data Flow
 
-1. `data/vocabulary.json` → `ChineseDataParser.load_hsk_words()` → vocabulary list
+1. `data/vocabulary.json` → `JapaneseDataParser.load_jlpt_words()` → vocabulary list (fields: simplified, traditional, pinyin=romaji, definitions, level=JLPT_Nx, pitch_accent)
 2. `LessonManager` slices vocabulary into 10-word lessons and generates quizzes
 3. `ProgressTracker` (SQLite) stores sessions, word_mastery, pronunciation_history, conversation_practice, user_progress, achievements
 4. `SpacedRepetition` uses SM-2 algorithm to schedule word reviews from word_mastery table
 5. `Gamification` reads from user_progress table to award XP, update levels, unlock achievements
-6. `ChineseAITutor` wraps Claude API; `agents.py` adds Orchestrator pattern on top
+6. `JapaneseAITutor` wraps Claude API; `agents.py` adds Orchestrator pattern on top
 
 ### Database (SQLite)
 
@@ -113,7 +113,7 @@ The Orchestrator classifies user intent and delegates to the appropriate agent.
 
 ### Speech/TTS
 
-`SpeechHandler` uses edge-tts with `zh-CN-YunxiNeural` (male voice) as primary TTS engine. Falls back to gTTS if edge-tts is unavailable. Audio files are cached to disk (default: `audio_cache/`). Default playback rate is 0.75x (-25%).
+`SpeechHandler` uses edge-tts with `ja-JP-KeitaNeural` (male voice) as primary TTS engine. Falls back to gTTS if edge-tts is unavailable. Audio files are cached to disk (default: `audio_cache/`). Default playback rate is 0.7x (-30%).
 
 ### Environment Variables
 
